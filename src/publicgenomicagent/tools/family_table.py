@@ -83,12 +83,12 @@ PARENTS_REL = {
     "unknown": "unknown", "desconocido": "unknown", "": "unknown",
 }
 ADDED_LABEL = {
-    "father": "father (added)", "mother": "mother (added)",
-    "PGF": "paternal grandfather (added)", "PGM": "paternal grandmother (added)",
-    "MGF": "maternal grandfather (added)", "MGM": "maternal grandmother (added)",
-    "shared_founder_m": "shared ancestor (added)", "shared_founder_f": "shared ancestor (added)",
-    "pggf": "paternal great-grandfather (added)", "pggm": "paternal great-grandmother (added)",
-    "mggf": "maternal great-grandfather (added)", "mggm": "maternal great-grandmother (added)",
+    "father": "father*", "mother": "mother*",
+    "PGF": "pat. grandfather*", "PGM": "pat. grandmother*",
+    "MGF": "mat. grandfather*", "MGM": "mat. grandmother*",
+    "shared_founder_m": "shared ancestor*", "shared_founder_f": "shared ancestor*",
+    "pggf": "pat. great-grandfather*", "pggm": "pat. great-grandmother*",
+    "mggf": "mat. great-grandfather*", "mggm": "mat. great-grandmother*",
 }
 EXPECTED_F = {"unrelated": Fraction(0), "first_cousins": Fraction(1, 16),
               "second_cousins": Fraction(1, 64), "uncle_niece": Fraction(1, 8)}
@@ -162,7 +162,7 @@ def _split(text: str) -> tuple[dict[str, str], list[dict[str, str]]]:
     rows = list(csv.reader(io.StringIO("\n".join(lines)), delimiter=delim))
     header_i = next((i for i, r in enumerate(rows) if r and _norm(r[0]) == "id"), None)
     if header_i is None:
-        raise ValueError("no encuentro la fila de cabecera (debe empezar por 'id')")
+        raise ValueError("header row not found (it must start with 'id')")
     for r in rows[:header_i]:
         if len(r) >= 2:
             meta[_norm(r[0])] = r[1]
@@ -181,30 +181,30 @@ def parse_family_table(text: str, base_dir: Path | None = None) -> FamilyTable:
     for n, row in enumerate(data, 1):
         iid = row.get("id", "").strip()
         if not iid:
-            issues.append(f"fila {n}: falta el id")
+            issues.append(f"row {n}: missing id")
             continue
         if iid in by:
-            issues.append(f"id repetido: {iid}")
+            issues.append(f"repeated id: {iid}")
             continue
         rel_raw = row.get("relation", "")
         rel = RELATION.get(_norm(rel_raw))
         if rel is None:
-            issues.append(f"{iid}: relación no reconocida '{rel_raw}' (use la lista de la plantilla u 'other')")
+            issues.append(f"{iid}: relation not recognised '{rel_raw}' (use the template list, or 'other')")
             continue
         sex_raw = row.get("sex", "")
         sex = SEX.get(_norm(sex_raw))
         if sex is None:
-            issues.append(f"{iid}: sexo no reconocido '{sex_raw}'")
+            issues.append(f"{iid}: sex not recognised '{sex_raw}'")
             continue
         if rel[1] and sex == "U":
             sex = rel[1]
-            notes.append(f"{iid}: sexo deducido de la relación ({rel_raw})")
+            notes.append(f"{iid}: sex deduced from the relation ({rel_raw})")
         elif rel[1] and sex != rel[1]:
-            issues.append(f"{iid}: '{rel_raw}' no concuerda con el sexo '{sex_raw}'")
+            issues.append(f"{iid}: '{rel_raw}' does not match sex '{sex_raw}'")
         st_raw = row.get("status", "")
         st = STATUS.get(_norm(st_raw))
         if st is None:
-            issues.append(f"{iid}: estado no reconocido '{st_raw}' (affected/unaffected/unknown)")
+            issues.append(f"{iid}: status not recognised '{st_raw}' (affected/unaffected/unknown)")
             continue
         by[iid] = IndividualSpec(sample=iid, sex=sex, affected=st[0], phenotype_known=st[1],
                                  father=row.get("father") or None, mother=row.get("mother") or None)
@@ -215,7 +215,7 @@ def parse_family_table(text: str, base_dir: Path | None = None) -> FamilyTable:
 
     probands = [i for i, r in role.items() if r == "proband"]
     if len(probands) != 1:
-        issues.append(f"debe haber exactamente un probando, hay {len(probands)}")
+        issues.append(f"there must be exactly one proband, found {len(probands)}")
         return FamilyTable(list(by.values()), probands[0] if probands else "", bams, relation_txt,
                            issues=issues, warnings=warnings, notes=notes)
     prob = probands[0]
@@ -224,7 +224,7 @@ def parse_family_table(text: str, base_dir: Path | None = None) -> FamilyTable:
     def one(r: str) -> str | None:
         ids = [i for i, x in role.items() if x == r]
         if len(ids) > 1:
-            issues.append(f"más de un '{r}': {ids}")
+            issues.append(f"more than one '{r}': {ids}")
         return ids[0] if ids else None
 
     def ensure(r: str, sex: str, label: str) -> str:
@@ -235,14 +235,14 @@ def parse_family_table(text: str, base_dir: Path | None = None) -> FamilyTable:
         while new in by:
             new += "_"
         by[new] = IndividualSpec(sample=new, sex=sex, affected=False, phenotype_known=False)
-        role[new], relation_txt[new] = r, ADDED_LABEL.get(r, f"{r} (added)")
+        role[new], relation_txt[new] = r, ADDED_LABEL.get(r, f"{r}*")
         added.append(new)
         return new
 
     needs_parents = any(r in ("sibling", "PGF", "PGM", "MGF", "MGM", "p_sib", "m_sib") for r in role.values())
     rel_parents = PARENTS_REL.get(_norm(meta.get("parents relationship", "")))
     if rel_parents is None:
-        issues.append(f"parents_relationship no reconocido: '{meta.get('parents relationship')}'")
+        issues.append(f"parents_relationship not recognised: '{meta.get('parents relationship')}'")
         rel_parents = "unknown"
     fa = one("father") or (ensure("father", "M", "FATHER") if needs_parents or rel_parents not in ("unrelated", "unknown") else None)
     mo = one("mother") or (ensure("mother", "F", "MOTHER") if needs_parents or rel_parents not in ("unrelated", "unknown") else None)
@@ -253,7 +253,7 @@ def parse_family_table(text: str, base_dir: Path | None = None) -> FamilyTable:
         elif r == "child":
             if by[i].father is None and by[i].mother is None:
                 (setattr(by[i], "father", prob) if by[prob].sex == "M" else setattr(by[i], "mother", prob))
-                warnings.append(f"{i}: el otro progenitor no figura en la tabla")
+                warnings.append(f"{i}: the other parent is not in the table")
 
     def grandparents(side: str) -> tuple[str, str]:
         child = fa if side == "P" else mo
@@ -277,9 +277,10 @@ def parse_family_table(text: str, base_dir: Path | None = None) -> FamilyTable:
             sf, sm = ensure("shared_founder_m", "M", "FOUNDER1"), ensure("shared_founder_f", "F", "FOUNDER2")
             for x in (pgf, mgm):
                 by[x].father, by[x].mother = by[x].father or sf, by[x].mother or sm
-            notes.append("padres primos hermanos: se asume que el abuelo paterno y la abuela materna "
-                         "son hermanos (el parentesco autosómico no depende de esta elección; para "
-                         "herencia ligada al X indique los enlaces exactos con father/mother)")
+            notes.append("parents first cousins: the paternal grandfather and the maternal "
+                         "grandmother are assumed to be siblings (autosomal kinship does not depend "
+                         "on this choice; for X-linked analysis give the exact links with "
+                         "father/mother)")
         elif rel_parents == "second_cousins":
             a = ensure("pggf", "M", "PGGF")
             b = ensure("mggm", "F", "MGGM")
@@ -294,12 +295,12 @@ def parse_family_table(text: str, base_dir: Path | None = None) -> FamilyTable:
             sf, sm = ensure("shared_founder_m", "M", "FOUNDER1"), ensure("shared_founder_f", "F", "FOUNDER2")
             for x in (a, b):
                 by[x].father, by[x].mother = by[x].father or sf, by[x].mother or sm
-            notes.append("padres primos segundos: se asume que un bisabuelo paterno y una bisabuela "
-                         "materna son hermanos")
+            notes.append("parents second cousins: a paternal great-grandfather and a maternal "
+                         "great-grandmother are assumed to be siblings")
         else:  # tío-sobrina: el abuelo materno es hermano del padre
             pgf2, pgm2 = by[fa].father, by[fa].mother
             by[mgf].father, by[mgf].mother = by[mgf].father or pgf2, by[mgf].mother or pgm2
-            notes.append("padres tío-sobrina: se asume que el padre es hermano del abuelo materno")
+            notes.append("parents uncle-niece: the father is assumed to be the brother of the maternal grandfather")
 
     inds = list(by.values())
     v = validate_pedigree(inds, sequenced=set(bams))
@@ -308,16 +309,16 @@ def parse_family_table(text: str, base_dir: Path | None = None) -> FamilyTable:
                  if not any(w.endswith(f"para {a}") for a in added)]   # los añadidos no tienen fenotipo
     for i, p in bams.items():
         if not p.exists():
-            warnings.append(f"{i}: BAM no encontrado ({p})")
+            warnings.append(f"{i}: BAM not found ({p})")
     exp = EXPECTED_F.get(rel_parents)
     comp = None
     if not issues:
         comp = inbreeding(inds, prob)
         if exp is not None and abs(comp - float(exp)) > 1e-9:
-            issues.append(f"consanguinidad calculada F={comp:.4f} no coincide con la declarada "
-                          f"({rel_parents}, F={float(exp):.4f}): revise father/mother")
+            issues.append(f"computed inbreeding F={comp:.4f} does not match the declared one "
+                          f"({rel_parents}, F={float(exp):.4f}): check father/mother")
     if added:
-        notes.append(f"añadidos por PGA (no secuenciados, fenotipo desconocido): {', '.join(added)}")
+        notes.append(f"added by PGA (not sequenced, phenotype unknown): {', '.join(added)}")
     return FamilyTable(inds, prob, bams, relation_txt, added, rel_parents, exp, comp,
                        notes, issues, warnings)
 
@@ -386,10 +387,10 @@ def approve(table: Path, by: str | None = None, family_id: str = "FAM1") -> dict
     table = Path(table).expanduser().resolve()
     rv = review_path(table)
     if not rv.exists() or json.loads(rv.read_text()).get("table_sha256") != _sha256(table.read_bytes()):
-        raise ValueError(f"revise primero esta versión de la tabla: pga family check {table.name}")
+        raise ValueError(f"review this version of the table first: pga family check {table.name}")
     ft = load_family_table(table)
     if not ft.ok:
-        raise ValueError("la tabla tiene errores: " + "; ".join(ft.issues))
+        raise ValueError("the table has errors: " + "; ".join(ft.issues))
     ped = ft.ped(family_id)
     ped_path(table).write_text(ped)
     rec = {"table": table.name, "table_sha256": _sha256(table.read_bytes()),
@@ -408,14 +409,14 @@ def check_approval(table: Path) -> dict:
     table = Path(table).expanduser().resolve()
     ap = approval_path(table)
     if not ap.exists():
-        raise ValueError(f"tabla sin aprobar: revise con 'pga family check {table.name}' y apruebe con "
+        raise ValueError(f"table not approved: review with 'pga family check {table.name}' and approve with "
                          f"'pga family approve {table.name} --by NOMBRE'")
     rec = json.loads(ap.read_text())
     if rec.get("table_sha256") != _sha256(table.read_bytes()):
-        raise ValueError("la tabla ha cambiado desde su aprobación: revísela y apruébela de nuevo")
+        raise ValueError("the table has changed since it was approved: review and approve it again")
     pp = ped_path(table)
     if not pp.exists() or rec.get("ped_sha256") != _sha256(pp.read_bytes()):
-        raise ValueError("el PED aprobado falta o ha cambiado: apruebe de nuevo")
+        raise ValueError("the approved PED is missing or has changed: approve again")
     return rec
 
 
@@ -423,7 +424,7 @@ def check_page(ft: FamilyTable, svg_text: str | None, table_name: str) -> str:
     """Página HTML autocontenida para la confirmación del clínico."""
     import html as _h
     legend = ("Red: affected · grey: phenotype unknown · green outline: sequenced · arrow: proband · "
-              "double line: consanguineous couple · “(added)”: created by PGA, not sequenced")
+              "double line: consanguineous couple · *: added by PGA, not sequenced")
     drawing = svg_text or ('<p class="warn">Drawing not available (install the R environment: '
                            '<code>pga env bootstrap pga-r</code>).</p>')
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">

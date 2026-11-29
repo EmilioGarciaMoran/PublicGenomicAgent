@@ -3,7 +3,7 @@
 Se usa para que el clínico confirme la familia antes de analizar: afectados
 en rojo, fenotipo desconocido en gris, contorno verde = secuenciado, flecha =
 probando, doble línea = pareja consanguínea. Los individuos añadidos por PGA
-llevan "(added)" en su etiqueta.
+llevan "*" en su etiqueta.
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ df <- read.delim(args[1], stringsAsFactors = FALSE, na.strings = c("NA", ""))
 df$proband <- as.logical(df$proband)
 ped <- Pedigree(df)
 svg(args[2], width = as.numeric(args[3]), height = as.numeric(args[4]))
-plot(ped, aff_mark = FALSE, label = "relation", cex = 0.85, legend = FALSE,
+plot(ped, aff_mark = FALSE, label = "relation", cex = 0.8, branch = 0, pconnect = 0.2, label_dist = c(1, 2.2, 3.4), legend = FALSE,
      title = args[5], title_cex = 1.3)
 invisible(dev.off())
 """
@@ -52,7 +52,7 @@ def draw_pedigree(ft: FamilyTable, out_svg: Path, title: str = "Family: draft fo
                         "TRUE" if i.sample == ft.proband else "FALSE",
                         ft.relation.get(i.sample, "")])
     gens = 2 + sum(1 for i in ft.individuals if i.father or i.mother) // 3
-    width = max(7.0, 1.2 * len(ft.individuals) ** 0.8)
+    width = max(8.0, 1.5 * len(ft.individuals) ** 0.8)
     subprocess.run([str(r), str(script), str(tsv), str(out_svg), f"{width:.1f}",
                     f"{min(10.0, 2.2 * gens):.1f}", title], check=True, capture_output=True, text=True)
     tsv.unlink(); script.unlink()

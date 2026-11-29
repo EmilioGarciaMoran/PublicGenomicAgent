@@ -45,7 +45,7 @@ def test_table_review_approve_run(tmp_path, monkeypatch):
     run = ["run-family", "--family", str(table), "--reference", str(fam["ref"]),
            "--region", "chr1:400-60500", "--case-id", "tbl", "--relatedness-sites", str(fam["sites"])]
     res = r.invoke(app, run)
-    assert res.exit_code == 2 and "sin aprobar" in res.output            # nada corre sin aprobación
+    assert res.exit_code == 2 and "not approved" in res.output            # nada corre sin aprobación
     res = r.invoke(app, ["family", "check", str(table)])
     assert res.exit_code == 0, res.output
     assert "F = 1/16" in res.output and (tmp_path / "family.check.html").exists()

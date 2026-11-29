@@ -39,14 +39,14 @@ def test_words_and_spanish_and_deduced_sex():
     by = {i.sample: i for i in ft.individuals}
     assert by["Luis"].sex == "M" and by["Eva"].phenotype_known is False
     assert by["Jon"].father == by["Luis"].father == "PGF"           # tío = hijo de los abuelos paternos
-    assert any("sexo deducido" in n for n in ft.notes)
+    assert any("sex deduced" in n for n in ft.notes)
 
 
 @pytest.mark.parametrize("rows,msg", [
-    ("A\tproband\tmale\taffected\t\nB\tproband\tfemale\taffected\t\n", "exactamente un probando"),
-    ("A\tproband\tmale\taffected\t\nB\tneighbour\tmale\taffected\t\n", "relación no reconocida"),
-    ("A\tproband\tmale\taffected\t\nB\tfather\tfemale\tunaffected\t\n", "no concuerda con el sexo"),
-    ("A\tproband\tmale\tsick-ish\t\n", "estado no reconocido"),
+    ("A\tproband\tmale\taffected\t\nB\tproband\tfemale\taffected\t\n", "exactly one proband"),
+    ("A\tproband\tmale\taffected\t\nB\tneighbour\tmale\taffected\t\n", "relation not recognised"),
+    ("A\tproband\tmale\taffected\t\nB\tfather\tfemale\tunaffected\t\n", "does not match sex"),
+    ("A\tproband\tmale\tsick-ish\t\n", "status not recognised"),
 ])
 def test_clear_errors(rows, msg):
     ft = parse_family_table(table(rows))
@@ -56,12 +56,12 @@ def test_clear_errors(rows, msg):
 def test_approval_requires_review_and_detects_changes(tmp_path):
     t = tmp_path / "fam.tsv"
     t.write_text(TEMPLATE_EN)
-    with pytest.raises(ValueError, match="revise primero"):
+    with pytest.raises(ValueError, match="review this version"):
         ftm.approve(t, by="Dr X")
     ftm.record_review(t, drawing=False)
     rec = ftm.approve(t, by="Dr X")
     assert rec["approved_by"] == "Dr X" and rec["expected_inbreeding_proband"] == pytest.approx(1 / 16)
     assert ftm.check_approval(t)["table_sha256"] == rec["table_sha256"]
     t.write_text(TEMPLATE_EN.replace("unaffected", "affected", 1))
-    with pytest.raises(ValueError, match="ha cambiado"):
+    with pytest.raises(ValueError, match="has changed"):
         ftm.check_approval(t)
