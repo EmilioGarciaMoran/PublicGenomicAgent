@@ -430,7 +430,7 @@ def check_page(ft: FamilyTable, svg_text: str | None, table_name: str) -> str:
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Family check</title>
 <style>body{{font-family:system-ui,sans-serif;max-width:980px;margin:24px auto;padding:0 16px;color:#1d2433}}
-pre{{background:#f4f6f9;padding:12px;overflow-x:auto;font-size:13px}} .warn{{color:#b42318}}
+pre{{background:#f4f6f9;padding:12px;overflow-x:auto;font-size:13px;white-space:pre-wrap}} .warn{{color:#b42318}}
 .box{{border:1px solid #d0d5dd;border-radius:8px;padding:12px;margin:16px 0}} svg{{max-width:100%;height:auto}}</style>
 </head><body><h1>Family check: {_h.escape(table_name)}</h1>
 <p>Please check the drawing and the table. If they are right, approve with
