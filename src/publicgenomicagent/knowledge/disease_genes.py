@@ -5,6 +5,10 @@ directorio de datos.
 
 - mim2gene_medgen (NCBI): filas `phenotype` enlazan un MIM de enfermedad con
   un GeneID.
+- genes_to_disease.txt (HPO; preferente si está): gen -> enfermedad, asociaciones
+  mendelianas. Se descarga una vez con `pga knowledge fetch-hpo-genes`. El
+  mim2gene_medgen que trae LIRICAL puede estar incompleto (le faltaba, p.ej.,
+  Jervell y Lange-Nielsen 1, OMIM:220400 -> KCNQ1).
 - hgnc_complete_set.txt (HGNC): GeneID (entrez_id) -> símbolo oficial, y
   símbolos previos o alias -> símbolo oficial (las etiquetas de ROI pueden
   usar nombres antiguos).
@@ -15,14 +19,39 @@ candidata que segrega la enfermedad mejor situada por fenotipo de su gen.
 from __future__ import annotations
 
 import csv
+import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from ..env.paths import CACHE_DIR
+
+HPO_GENES_URL = "http://purl.obolibrary.org/obo/hp/hpoa/genes_to_disease.txt"
+
+
+def hpo_genes_path() -> Path:
+    return CACHE_DIR / "hpo" / "genes_to_disease.txt"
+
+
+def fetch_hpo_genes(dest: Path | None = None) -> Path:
+    """Descarga genes_to_disease.txt de la HPO (una vez; luego funciona sin red)."""
+    dest = Path(dest or hpo_genes_path())
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(".part")
+    with urllib.request.urlopen(HPO_GENES_URL, timeout=120) as r:
+        tmp.write_bytes(r.read())
+    head = tmp.read_text(encoding="utf-8", errors="replace").splitlines()[:1]
+    if not head or "disease_id" not in head[0]:
+        tmp.unlink()
+        raise RuntimeError("genes_to_disease.txt descargado sin el formato esperado")
+    tmp.replace(dest)
+    return dest
 
 
 @dataclass
 class DiseaseGenes:
     omim_to_genes: dict[str, set[str]] = field(default_factory=dict)   # "OMIM:256100" -> {"NPHP1"}
     alias_to_symbol: dict[str, str] = field(default_factory=dict)      # mayúsculas -> símbolo oficial
+    sources: list[str] = field(default_factory=list)
 
     def symbol(self, name: str | None) -> str | None:
         if not name:
@@ -30,7 +59,7 @@ class DiseaseGenes:
         return self.alias_to_symbol.get(name.strip().upper())
 
 
-def load_disease_genes(data_dir: Path) -> DiseaseGenes:
+def load_disease_genes(data_dir: Path, hpo_genes: Path | None = None) -> DiseaseGenes:
     data_dir = Path(data_dir)
     entrez, alias = {}, {}
     with (data_dir / "hgnc_complete_set.txt").open(newline="", encoding="utf-8") as f:
@@ -56,7 +85,21 @@ def load_disease_genes(data_dir: Path) -> DiseaseGenes:
             sym = entrez.get(c[1])
             if sym:
                 omim.setdefault(f"OMIM:{c[0]}", set()).add(sym)
-    return DiseaseGenes(omim_to_genes=omim, alias_to_symbol=alias)
+    sources = ["mim2gene_medgen"]
+    g2d = Path(hpo_genes) if hpo_genes else next(
+        (p for p in (data_dir / "genes_to_disease.txt", hpo_genes_path()) if p.exists()), None)
+    if g2d and g2d.exists():
+        with g2d.open(encoding="utf-8") as f:
+            for row in csv.DictReader((l for l in f if not l.startswith("#")), delimiter="\t"):
+                if (row.get("association_type") or "").upper() not in ("MENDELIAN", ""):
+                    continue
+                gid = (row.get("ncbi_gene_id") or "").removeprefix("NCBIGene:")
+                sym = entrez.get(gid) or alias.get((row.get("gene_symbol") or "").upper())
+                dis = row.get("disease_id") or ""
+                if sym and dis:
+                    omim.setdefault(dis, set()).add(sym)
+        sources.append("HPO genes_to_disease")
+    return DiseaseGenes(omim_to_genes=omim, alias_to_symbol=alias, sources=sources)
 
 
 def read_lirical_tsv(path: Path) -> list[dict]:
@@ -105,7 +148,7 @@ def concordance(candidates: list[dict], ranking: list[dict], dg: DiseaseGenes,
         if missing:
             top_without.append({**r, "genes": missing})
     return {"candidates": rows, "top_diseases_without_candidate": top_without, "top_n": top_n,
-            "n_ranked_diseases": n_ranked(ranking)}
+            "n_ranked_diseases": n_ranked(ranking), "gene_sources": dg.sources}
 
 
 def n_ranked(ranking: list[dict]) -> int:

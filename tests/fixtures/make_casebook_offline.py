@@ -17,8 +17,11 @@ def make(out: Path) -> Path:
       for pos in range(ws + 200, we - 200, 151):
           ref = seq[pos - ws]; u = rng.random()
           ac = 4000 if u < 0.45 else (1 if u < 0.6 else 60)
+          mid = ac // 20
+          if 0.6 <= u < 0.63:                      # raro global, común en Oriente Medio (señuelo del caso 09)
+              ac, mid = 40, 30
           v.append({"variant_id": f"{chrom[3:]}-{pos}-{ref}-{sw[ref]}", "pos": pos, "ref": ref, "alt": sw[ref],
-                    "genome": None, "exome": {"ac": ac, "an": 20000, "populations": [{"id": "mid", "ac": ac // 20, "an": 1000}]}})
+                    "genome": None, "exome": {"ac": ac, "an": 20000, "populations": [{"id": "mid", "ac": mid, "an": 1000}]}})
       (o / "gnomad.json").write_text(json.dumps(v))
 
 

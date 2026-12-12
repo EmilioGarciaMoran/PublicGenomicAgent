@@ -1,0 +1,18 @@
+id: 02-kcnq1-jervell-lange-nielsen
+title: Congenital deafness and a long QT interval in two siblings of first-cousin parents
+gene: KCNQ1
+inheritance: autosomal recessive
+scenario: recessive_hom
+tests: Recessive cardiogenetic disease in a consanguineous family; phenotype–genotype concordance
+region: chr11:2444684-2849105           # analysis region: KCNQ1 (GRCh38, Ensembl 109 via Human Protein Atlas)
+window: chr11:2420000-2870000
+hpo: [HP:0008527, HP:0001657, HP:0001279]
+max_af: 0.01
+seed: 31
+expect:
+  verification: passed
+  stopped: false
+  causal_found: true
+  causal_rank_max: 1
+  report_candidates: true            # linked variants in the autozygous block are expected
+  concordance_omim: OMIM:220400

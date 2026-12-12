@@ -1,0 +1,8 @@
+# Synthetic family for the PGA casebook. Parents are first cousins.
+parents_relationship	first cousins
+id	relation	sex	status	bam	father	mother	notes
+P1	proband	male	affected	P1.bam			LDL-C 13 mmol/L, tendon and planar xanthomas at 10
+FA	father	male	unaffected	FA.bam			LDL-C 3.4 mmol/L
+MO	mother	female	unaffected	MO.bam			LDL-C 3.1 mmol/L
+P2	sister	female	affected	P2.bam			LDL-C 12 mmol/L, xanthomas at 7
+S1	brother	male	unaffected	S1.bam			LDL-C 2.8 mmol/L

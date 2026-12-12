@@ -1102,6 +1102,20 @@ def family_approve(
     console.print(f"Aprobada por {rec['approved_by']} ({rec['approved_at']}). PED: {rec['ped']}")
 
 
+knowledge_app = typer.Typer(help="Datos de referencia que se descargan una vez")
+app.add_typer(knowledge_app, name="knowledge")
+
+
+@knowledge_app.command("fetch-hpo-genes")
+def knowledge_fetch_hpo_genes() -> None:
+    """Descarga genes_to_disease.txt de la HPO (relación enfermedad -> gen para el cruce
+    fenotipo × genotipo). Una vez; después funciona sin red."""
+    from publicgenomicagent.knowledge.disease_genes import fetch_hpo_genes
+    p = fetch_hpo_genes()
+    n = sum(1 for _ in p.open()) - 1
+    console.print(f"HPO genes_to_disease: {n} asociaciones en {p}")
+
+
 casebook_app = typer.Typer(help="Libro de casos sintéticos con respuesta conocida")
 app.add_typer(casebook_app, name="casebook")
 
@@ -1132,10 +1146,23 @@ def casebook_run(
     cards, stories, drawings, reports = [], {}, {}, {}
     for d in dirs:
         off = Path(offline) / d.name if offline else None
-        built = build_case(d, work_root / d.name,
-                           seq_fasta=off / "seq.fa" if off else None,
-                           gnomad_json=off / "gnomad.json" if off else None,
-                           log=lambda m: console.print(m, markup=False, highlight=False))
+        try:
+            built = build_case(d, work_root / d.name,
+                               seq_fasta=off / "seq.fa" if off else None,
+                               gnomad_json=off / "gnomad.json" if off else None,
+                               log=lambda m: console.print(m, markup=False, highlight=False))
+        except Exception as e:  # noqa: BLE001
+            import yaml as _yaml
+            spec = _yaml.safe_load((d / "case.yaml").read_text())
+            card = {"case": spec["id"], "title": spec["title"], "gene": spec["gene"],
+                    "inheritance": spec["inheritance"], "scenario": spec["scenario"],
+                    "tests": spec.get("tests", ""), "passed": False, "n_sites": 0, "n_panel_sites": 0,
+                    "checks": [{"check": "Case data built", "expected": "yes",
+                                "observed": f"{type(e).__name__}: {str(e)[:300]}", "ok": False}]}
+            cards.append(card)
+            stories[card["case"]] = (d / "story.md").read_text()
+            console.print(f"{card['case']}: [red]no se pudo construir[/red]: {e}")
+            continue
         ran = run_case(built, phenotype=not no_phenotype)
         card = score(built["spec"], built["truth"], ran)
         (built["work"] / "scorecard.json").write_text(_json.dumps(card, indent=1, default=str))
