@@ -14,5 +14,5 @@ expect:
   stopped: false
   causal_found: true
   causal_rank_max: 1
-  max_candidates: 1
+  report_candidates: true            # linked variants in the autozygous block are expected
   concordance_omim: OMIM:220400

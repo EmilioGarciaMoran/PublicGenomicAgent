@@ -1102,6 +1102,20 @@ def family_approve(
     console.print(f"Aprobada por {rec['approved_by']} ({rec['approved_at']}). PED: {rec['ped']}")
 
 
+knowledge_app = typer.Typer(help="Datos de referencia que se descargan una vez")
+app.add_typer(knowledge_app, name="knowledge")
+
+
+@knowledge_app.command("fetch-hpo-genes")
+def knowledge_fetch_hpo_genes() -> None:
+    """Descarga genes_to_disease.txt de la HPO (relación enfermedad -> gen para el cruce
+    fenotipo × genotipo). Una vez; después funciona sin red."""
+    from publicgenomicagent.knowledge.disease_genes import fetch_hpo_genes
+    p = fetch_hpo_genes()
+    n = sum(1 for _ in p.open()) - 1
+    console.print(f"HPO genes_to_disease: {n} asociaciones en {p}")
+
+
 casebook_app = typer.Typer(help="Libro de casos sintéticos con respuesta conocida")
 app.add_typer(casebook_app, name="casebook")
 

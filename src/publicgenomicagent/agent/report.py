@@ -560,9 +560,13 @@ def _render_concordance(data: dict) -> str:
              if rows else '<p class="empty">No segregating candidates.</p>')
     top = "".join(f"<li>{t['rank']}. {_e(t['disease_name'])} <code>{_e(t['disease_curie'])}</code> "
                   f"— {_e(', '.join(t['genes']))}</li>" for t in res["top_diseases_without_candidate"][:15])
+    srcs = res.get("gene_sources") or []
+    src_note = (f"<p class='empty'>Disease–gene links: {_e(', '.join(srcs))}.</p>" if "HPO genes_to_disease" in srcs
+                else "<p style='color:var(--err)'><strong>Disease–gene links incomplete</strong> "
+                     "(mim2gene_medgen only). Run <code>pga knowledge fetch-hpo-genes</code> once.</p>")
     return ("<p>Phenotype ranking (LIRICAL, HPO terms only) and family segregation are shown side by "
             "side; they are not combined into one score. Diseases with the same likelihood ratio are "
-            "tied: the phenotype alone cannot order them.</p>" + table
+            "tied: the phenotype alone cannot order them.</p>" + src_note + table
             + (f"<h3>Top {res['top_n']} diseases by phenotype with no segregating candidate in their "
                f"genes</h3><ul>{top}</ul>" if top else ""))
 

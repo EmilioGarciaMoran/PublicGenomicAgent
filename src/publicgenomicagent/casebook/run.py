@@ -105,6 +105,9 @@ def score(spec: dict, truth: dict, ran: dict) -> dict:
     if "causal_rank_max" in exp:
         row("Rank of the causal variant", f"≤ {exp['causal_rank_max']}", rank or "—",
             rank is not None and rank <= exp["causal_rank_max"])
+    if exp.get("report_candidates") and not stopped:
+        rows.append({"check": "Segregating candidates reported (linked variants in the autozygous block are expected)",
+                     "expected": "several; the causal one first", "observed": n_cands, "ok": None})
     if "max_candidates" in exp and not stopped:
         row("Segregating candidates reported", f"≤ {exp['max_candidates']}", n_cands,
             n_cands <= exp["max_candidates"])
