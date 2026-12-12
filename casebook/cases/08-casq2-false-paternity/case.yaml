@@ -1,0 +1,15 @@
+id: 08-casq2-false-paternity
+title: Exercise-induced syncope in a consanguineous family, with a sample that does not belong
+gene: CASQ2
+inheritance: autosomal recessive
+scenario: false_paternity
+tests: Family verification must stop the analysis when a declared parent is not the biological parent
+region: chr1:115700021-115768714        # analysis region: CASQ2 (GRCh38, NCBI)
+window: chr1:115650000-115820000
+hpo: [HP:0001279, HP:0004756, HP:0001645]
+max_af: 0.01
+seed: 11
+swap: FA                                 # the sample labelled FA comes from an unrelated man
+expect:
+  verification: failed
+  stopped: true

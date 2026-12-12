@@ -1,0 +1,8 @@
+# Synthetic family for the PGA casebook. Parents are first cousins.
+parents_relationship	first cousins
+id	relation	sex	status	bam	father	mother	notes
+P1	proband	male	affected	P1.bam			DCM, LVEF 30% at 24
+FA	father	male	unaffected	FA.bam			
+MO	mother	female	unaffected	MO.bam			
+P2	brother	male	affected	P2.bam			DCM at 21, non-sustained VT on Holter
+S1	sister	female	unaffected	S1.bam			normal echocardiogram

@@ -1102,6 +1102,63 @@ def family_approve(
     console.print(f"Aprobada por {rec['approved_by']} ({rec['approved_at']}). PED: {rec['ped']}")
 
 
+casebook_app = typer.Typer(help="Libro de casos sintéticos con respuesta conocida")
+app.add_typer(casebook_app, name="casebook")
+
+
+@casebook_app.command("run")
+def casebook_run(
+    cases: list[str] = typer.Argument(None, help="Casos a ejecutar (id o carpeta). Vacío = todos"),
+    cases_dir: str = typer.Option("casebook/cases", "--cases-dir", help="Carpeta de los casos"),
+    workdir: str = typer.Option("~/pga_casebook", "--workdir", help="Directorio de trabajo"),
+    offline: str = typer.Option(None, "--offline-data",
+                                help="Datos sin red: <dir>/<caso>/seq.fa y gnomad.json (para pruebas)"),
+    no_phenotype: bool = typer.Option(False, "--no-phenotype", help="No ejecutar LIRICAL"),
+) -> None:
+    """Construye, ejecuta y puntúa los casos, y escribe el índice casebook.html."""
+    import json as _json
+    from publicgenomicagent.casebook.build import build_case
+    from publicgenomicagent.casebook.index import render_index
+    from publicgenomicagent.casebook.run import run_case, score
+    from publicgenomicagent.tools.family_table import load_family_table
+    root = Path(cases_dir).expanduser().resolve()
+    dirs = sorted(d for d in root.iterdir() if (d / "case.yaml").exists())
+    if cases:
+        dirs = [d for d in dirs if d.name in cases or str(d) in cases]
+    if not dirs:
+        console.print("[red]No hay casos que ejecutar[/red]")
+        raise typer.Exit(code=2)
+    work_root = Path(workdir).expanduser().resolve()
+    cards, stories, drawings, reports = [], {}, {}, {}
+    for d in dirs:
+        off = Path(offline) / d.name if offline else None
+        built = build_case(d, work_root / d.name,
+                           seq_fasta=off / "seq.fa" if off else None,
+                           gnomad_json=off / "gnomad.json" if off else None,
+                           log=lambda m: console.print(m, markup=False, highlight=False))
+        ran = run_case(built, phenotype=not no_phenotype)
+        card = score(built["spec"], built["truth"], ran)
+        (built["work"] / "scorecard.json").write_text(_json.dumps(card, indent=1, default=str))
+        cards.append(card)
+        stories[card["case"]] = (d / "story.md").read_text()
+        if ran.get("report"):
+            reports[card["case"]] = f"{d.name}/report.html"
+        try:
+            from publicgenomicagent.tools.pedigree_plot import draw_pedigree
+            svg = draw_pedigree(load_family_table(built["table"]), built["work"] / "pedigree.svg",
+                                title=card["title"])
+            drawings[card["case"]] = svg.read_text()
+        except Exception:  # noqa: BLE001
+            pass
+        mark = "[green]as expected[/green]" if card["passed"] else "[red]NOT as expected[/red]"
+        console.print(f"{card['case']}: {mark}")
+        for r in card["checks"]:
+            console.print(f"   {'✓' if r['ok'] else ('–' if r['ok'] is None else '✗')} {r['check']}: expected {r['expected']}, "
+                          f"observed {r['observed']}", markup=False, highlight=False)
+    out = render_index(cards, work_root / "casebook.html", stories, drawings, reports)
+    console.print(f"Índice: {out}  ({sum(c['passed'] for c in cards)}/{len(cards)} como se esperaba)")
+
+
 llm_app = typer.Typer(help="Cliente LLM local (Ollama / llama.cpp)")
 app.add_typer(llm_app, name="llm")
 

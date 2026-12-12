@@ -1,0 +1,18 @@
+id: 01-nphp1-nephronophthisis
+title: Juvenile nephronophthisis in two siblings of first-cousin parents
+gene: NPHP1
+inheritance: autosomal recessive
+scenario: recessive_hom
+tests: Recessive homozygous segregation in a consanguineous family; phenotype–genotype concordance
+region: chr2:110122311-110205066        # analysis region: NPHP1 (GRCh38, Ensembl 109 via Human Protein Atlas)
+window: chr2:110050000-110250000        # simulated reads and family-verification sites
+hpo: [HP:0000090, HP:0000083, HP:0001903]
+max_af: 0.01
+seed: 7
+expect:
+  verification: passed
+  stopped: false
+  causal_found: true
+  causal_rank_max: 1
+  max_candidates: 1
+  concordance_omim: OMIM:256100

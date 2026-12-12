@@ -1,0 +1,15 @@
+id: 11-lmna-negative-control
+title: Dilated cardiomyopathy in two brothers, with no causal variant in the analysed gene
+gene: LMNA
+inheritance: unknown (cause outside the analysed region)
+scenario: negative
+tests: Negative control; PGA must not invent a cause
+region: chr1:156082573-156140081        # analysis region: LMNA (GRCh38, NCBI)
+window: chr1:156030000-156200000
+hpo: [HP:0001644, HP:0001279, HP:0004756]
+max_af: 0.01
+seed: 23
+expect:
+  verification: passed
+  stopped: false
+  max_candidates: 0
