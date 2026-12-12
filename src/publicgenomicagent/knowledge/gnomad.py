@@ -111,9 +111,9 @@ def _post(query: str, chrom: str, start: int, stop: int, retries: int = 4) -> di
                                          headers={"Content-Type": "application/json"})
             with urllib.request.urlopen(req, timeout=120) as r:
                 return json.loads(r.read())
-        except urllib.error.HTTPError as e:     # 429: límite de peticiones
+        except urllib.error.HTTPError as e:     # 429: límite; 5xx: fallo del servidor
             last = e
-            if e.code not in (429, 502, 503, 504):
+            if e.code not in (429, 500, 502, 503, 504):
                 raise
         except urllib.error.URLError as e:
             last = e
@@ -135,15 +135,30 @@ def fetch_region_af(chrom: str, start: int, stop: int, refresh: bool = False) ->
         if cache.exists() and not refresh:
             out += json.loads(cache.read_text())
             continue
+        variants = _fetch_window(chrom, a, b)
+        cache.write_text(json.dumps(variants))
+        out += variants
+    return out
+
+
+MIN_WINDOW = 5_000
+
+
+def _fetch_window(chrom: str, a: int, b: int) -> list[dict]:
+    """Una ventana; si gnomAD falla de forma persistente (p.ej. error 500 en regiones muy
+    densas), la parte en dos mitades y lo intenta de nuevo, hasta ventanas de 5 kb."""
+    try:
         payload = _post(AF_QUERY, chrom, a, b)
         if payload.get("errors"):                 # campos no aceptados: consulta básica
             payload = _post(REGION_QUERY, chrom, a, b)
         if payload.get("errors"):
             raise RuntimeError(f"gnomAD devolvió errores: {payload['errors'][:2]}")
-        variants = (payload.get("data") or {}).get("region", {}).get("variants") or []
-        cache.write_text(json.dumps(variants))
-        out += variants
-    return out
+    except (RuntimeError, urllib.error.HTTPError):
+        if b - a + 1 <= MIN_WINDOW:
+            raise
+        mid = (a + b) // 2
+        return _fetch_window(chrom, a, mid) + _fetch_window(chrom, mid + 1, b)
+    return (payload.get("data") or {}).get("region", {}).get("variants") or []
 
 
 SEX_SPLITS = {"XX", "XY"}

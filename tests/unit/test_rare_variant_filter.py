@@ -173,3 +173,22 @@ def test_ref_mismatch_with_gnomad_is_flagged_not_called_absent():
     assert "PGA_REF_MISMATCH" in lines[0] and "PGA_AF" not in lines[0]
     kept, rs = rare_filter(hdr, lines, 0.01)
     assert len(kept) == 2 and rs["kept_ref_mismatch"] == 1 and rs["kept_absent_in_gnomad"] == 1
+
+
+def test_fetch_splits_window_when_server_keeps_failing(tmp_path, monkeypatch):
+    """gnomAD 500 en ventanas grandes (caso real en KCNQ1): se parte en mitades."""
+    monkeypatch.setattr(gn, "AF_CACHE", tmp_path)
+    seen, ok = [], []
+
+    def fake_post(query, chrom, a, b, retries=4):
+        seen.append((a, b))
+        if b - a + 1 > 20_000:
+            raise RuntimeError("gnomAD no responde: HTTP Error 500")
+        ok.append((a, b))
+        return {"data": {"region": {"variants": [gvar(a)]}}}
+
+    monkeypatch.setattr(gn, "_post", fake_post)
+    vs = gn.fetch_region_af("11", 1, 50_000)
+    assert len(ok) == 4 and all(b - a + 1 <= 20_000 for a, b in ok) and len(vs) == 4   # 50k -> 4 x 12,5k
+    assert ok[0][0] == 1 and ok[-1][1] == 50_000                                 # cubre toda la ventana
+    assert gn.fetch_region_af("11", 1, 50_000) == vs                         # caché por ventana original

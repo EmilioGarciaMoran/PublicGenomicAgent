@@ -1132,10 +1132,23 @@ def casebook_run(
     cards, stories, drawings, reports = [], {}, {}, {}
     for d in dirs:
         off = Path(offline) / d.name if offline else None
-        built = build_case(d, work_root / d.name,
-                           seq_fasta=off / "seq.fa" if off else None,
-                           gnomad_json=off / "gnomad.json" if off else None,
-                           log=lambda m: console.print(m, markup=False, highlight=False))
+        try:
+            built = build_case(d, work_root / d.name,
+                               seq_fasta=off / "seq.fa" if off else None,
+                               gnomad_json=off / "gnomad.json" if off else None,
+                               log=lambda m: console.print(m, markup=False, highlight=False))
+        except Exception as e:  # noqa: BLE001
+            import yaml as _yaml
+            spec = _yaml.safe_load((d / "case.yaml").read_text())
+            card = {"case": spec["id"], "title": spec["title"], "gene": spec["gene"],
+                    "inheritance": spec["inheritance"], "scenario": spec["scenario"],
+                    "tests": spec.get("tests", ""), "passed": False, "n_sites": 0, "n_panel_sites": 0,
+                    "checks": [{"check": "Case data built", "expected": "yes",
+                                "observed": f"{type(e).__name__}: {str(e)[:300]}", "ok": False}]}
+            cards.append(card)
+            stories[card["case"]] = (d / "story.md").read_text()
+            console.print(f"{card['case']}: [red]no se pudo construir[/red]: {e}")
+            continue
         ran = run_case(built, phenotype=not no_phenotype)
         card = score(built["spec"], built["truth"], ran)
         (built["work"] / "scorecard.json").write_text(_json.dumps(card, indent=1, default=str))
