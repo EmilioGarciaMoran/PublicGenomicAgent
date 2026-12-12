@@ -1,0 +1,20 @@
+id: 09-ldlrap1-middle-eastern-common
+title: Severe hypercholesterolaemia in two children, and a variant that is rare only outside the Middle East
+gene: LDLRAP1
+inheritance: autosomal recessive
+scenario: recessive_hom
+decoy: mid_common                        # a real gnomAD SNV, rare globally but common in the Middle Eastern population, segregating like the causal one
+tests: The Middle Eastern allele frequency must remove a variant that a global-only filter would keep
+region: chr1:25518606-25615400          # analysis region: LDLRAP1 ± 25 kb (gene GRCh38 1:25,543,606-25,590,400, NCBI)
+window: chr1:25460000-25680000
+hpo: [HP:0003124, HP:0000991]
+max_af: 0.01
+seed: 41
+expect:
+  verification: passed
+  stopped: false
+  causal_found: true
+  causal_rank_max: 1
+  decoy_removed: true
+  max_candidates: 1
+  concordance_omim: OMIM:603813

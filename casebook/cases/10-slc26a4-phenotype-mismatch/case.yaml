@@ -1,0 +1,17 @@
+id: 10-slc26a4-phenotype-mismatch
+title: Deafness and a long QT interval, and a segregating variant that explains only half of it
+gene: SLC26A4
+inheritance: autosomal recessive (variant in the analysed gene does not explain the full phenotype)
+scenario: recessive_hom
+tests: Phenotype–genotype concordance must show that the segregating variant does not fit the whole picture
+region: chr7:107660828-107717809        # analysis region: SLC26A4 (GRCh38, NCBI)
+window: chr7:107600000-107780000
+hpo: [HP:0008527, HP:0001657, HP:0001279]
+max_af: 0.01
+seed: 53
+expect:
+  verification: passed
+  stopped: false
+  seeded_found: true
+  concordance_rank_min: 11
+  top_without_candidate_gene: KCNQ1

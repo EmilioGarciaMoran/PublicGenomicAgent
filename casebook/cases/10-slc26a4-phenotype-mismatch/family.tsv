@@ -1,0 +1,8 @@
+# Synthetic family for the PGA casebook. Parents are first cousins.
+parents_relationship	first cousins
+id	relation	sex	status	bam	father	mother	notes
+P1	proband	male	affected	P1.bam			profound congenital deafness; QTc 550 ms; syncope with exercise
+FA	father	male	unaffected	FA.bam			
+MO	mother	female	unaffected	MO.bam			
+P2	sister	female	affected	P2.bam			congenital deafness; QTc 520 ms
+S1	brother	male	unaffected	S1.bam			normal hearing and QTc

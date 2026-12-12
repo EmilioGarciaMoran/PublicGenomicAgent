@@ -33,6 +33,8 @@ from ..tools.family_table import FamilyTable, load_family_table
 ROOT = Path(__file__).resolve().parents[3]
 _E2 = ROOT / "scripts" / "make_e2_case.py"
 PANEL_MIN_AF = 0.05            # sitios para la verificación familiar
+GRCH38_LEN = {"chr1": 248_956_422, "chr2": 242_193_529, "chr7": 159_345_973,
+              "chr11": 135_086_622, "chr22": 50_818_468}
 MIN_PANEL_SITES = 250
 
 
@@ -86,7 +88,7 @@ def _gene_drop(ft: FamilyTable, n_sites: int, founder_hap, rng: random.Random, r
 
 
 def simulate_family(ft: FamilyTable, sites, seed_idx: int | None, rng: random.Random,
-                    recomb: float = 0.02, max_tries: int = 20000):
+                    recomb: float = 0.02, max_tries: int = 20000, decoy_idx: int | None = None):
     """Haplotipos por individuo. Con variante causal, se condiciona a la segregación recesiva:
     afectados homocigotos, sanos no homocigotos."""
     founders = [i.sample for i in ft.individuals if not i.father and not i.mother]
@@ -107,6 +109,10 @@ def simulate_family(ft: FamilyTable, sites, seed_idx: int | None, rng: random.Ra
         ok = all(gt[s] == 2 for s, i in by.items() if i.phenotype_known and i.affected) and \
             all(gt[s] < 2 for s, i in by.items() if i.phenotype_known and not i.affected)
         if ok:
+            if decoy_idx is not None:                 # el señuelo segrega exactamente igual
+                for s in haps:
+                    for h in range(2):
+                        haps[s][h][decoy_idx] = haps[s][h][seed_idx]
             return haps
     raise RuntimeError("no se logró una transmisión que segregue como en la tabla")
 
@@ -161,7 +167,7 @@ def build_case(case_dir: Path, workdir: Path, seq_fasta: Path | None = None,
     rng = random.Random(spec.get("seed", 7))
     chrom, ws, we = parse_region(spec["window"])
     _, rs, re_ = parse_region(spec["region"])
-    length = e2.GRCH38_LEN.get(chrom)
+    length = GRCH38_LEN.get(chrom) or e2.GRCH38_LEN.get(chrom)
     if length is None:
         raise ValueError(f"longitud GRCh38 de {chrom} no registrada")
 
@@ -198,9 +204,19 @@ def build_case(case_dir: Path, workdir: Path, seq_fasta: Path | None = None,
             raise ValueError("no hay SNV raras de gnomAD en la región de análisis para sembrar")
         seeded = rare[rng.randrange(len(rare))]
         chosen[seeded[0]] = seeded
+    decoy = None
+    if spec.get("decoy") == "mid_common":
+        pool = [x for x in snvs if (x[3]["af"] or 0) <= 0.005 and (x[3]["af_mid"] or 0) > 0.015
+                and x[3].get("an_mid") and rs + 150 < x[0] < re_ - 150 and x[0] != seeded[0]]
+        if not pool:
+            raise ValueError("no hay en gnomAD una SNV rara global y común en Oriente Medio "
+                             "en la región de análisis (necesaria para el señuelo)")
+        decoy = pool[rng.randrange(len(pool))]
+        chosen[decoy[0]] = decoy
     sites = [chosen[p] for p in sorted(chosen)]
     seed_idx = sorted(chosen).index(seeded[0]) if seeded else None
-    panel = [x for x in sites if _af(x[3]) >= PANEL_MIN_AF and x is not seeded]
+    decoy_idx = sorted(chosen).index(decoy[0]) if decoy else None
+    panel = [x for x in sites if _af(x[3]) >= PANEL_MIN_AF and x is not seeded and x is not decoy]
     if len(panel) < MIN_PANEL_SITES:
         log(f"[{spec['id']}] aviso: solo {len(panel)} sitios comunes para la verificación familiar")
 
@@ -210,7 +226,7 @@ def build_case(case_dir: Path, workdir: Path, seq_fasta: Path | None = None,
     samples = sorted(ft.bams)
     log(f"[{spec['id']}] familia: {len(ft.individuals)} en el pedigrí, {len(samples)} secuenciados; "
         f"{len(sites)} SNV reales" + (f"; sembrada {chrom}:{seeded[0]} {seeded[1]}>{seeded[2]}" if seeded else ""))
-    haps = simulate_family(ft, sites, seed_idx, rng)
+    haps = simulate_family(ft, sites, seed_idx, rng, decoy_idx=decoy_idx)
     swap = spec.get("swap")
     if swap:                                           # muestra de un hombre no emparentado
         haps[swap] = [[int(rng.random() < _af(fr)) for *_, fr in sites] for _ in range(2)]
@@ -235,7 +251,9 @@ def build_case(case_dir: Path, workdir: Path, seq_fasta: Path | None = None,
              "causal": ({"chrom": chrom, "pos": seeded[0], "ref": seeded[1], "alt": seeded[2],
                          "gnomad_af": seeded[3]["af"], "gnomad_af_mid": seeded[3]["af_mid"],
                          "genotypes": {s: haps[s][0][seed_idx] + haps[s][1][seed_idx] for s in samples}}
-                        if seeded else None)}
+                        if seeded else None),
+             "decoy": ({"chrom": chrom, "pos": decoy[0], "ref": decoy[1], "alt": decoy[2],
+                        "gnomad_af": decoy[3]["af"], "gnomad_af_mid": decoy[3]["af_mid"]} if decoy else None)}
     (work / "truth.json").write_text(json.dumps(truth, indent=1))
     return {"spec": spec, "work": work, "ref": ref, "table": table, "sites": sites_tsv,
             "truth": truth, "bams": bams}

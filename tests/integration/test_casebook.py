@@ -29,10 +29,13 @@ def test_casebook_offline_all_cases_as_expected(tmp_path, monkeypatch):
                                  "--no-phenotype"], env={"COLUMNS": "200"})
     assert r.exit_code == 0, r.output
     cards = {p.parent.name: json.loads(p.read_text()) for p in (tmp_path / "w").glob("*/scorecard.json")}
-    assert set(cards) == {"01-nphp1-nephronophthisis", "08-casq2-false-paternity", "11-lmna-negative-control"}
+    assert set(cards) == {"01-nphp1-nephronophthisis", "02-kcnq1-jervell-lange-nielsen",
+                          "08-casq2-false-paternity", "09-ldlrap1-middle-eastern-common",
+                          "10-slc26a4-phenotype-mismatch", "11-lmna-negative-control"}
     assert all(c["passed"] for c in cards.values()), {k: c["checks"] for k, c in cards.items()}
     assert cards["01-nphp1-nephronophthisis"]["causal_rank"] == 1
     assert cards["08-casq2-false-paternity"]["stopped"] is True
     assert cards["11-lmna-negative-control"]["candidates"] == 0
     idx = (tmp_path / "w" / "casebook.html").read_text()
-    assert "3 behaved as expected" in idx and "What it tests" in idx and "Presentation" not in idx.split("<main>")[0]
+    assert cards["09-ldlrap1-middle-eastern-common"]["candidates"] == 1      # el señuelo fuera
+    assert "6 behaved as expected" in idx and "What it tests" in idx and "Presentation" not in idx.split("<main>")[0]
